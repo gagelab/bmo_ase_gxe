@@ -31,8 +31,8 @@ draw_unique_sample <- function(population, k) {
   }
 }
 
-NC_samples = meta2 %>% filter(Environment == "NC") %>% pull(LibraryID) %>% unique()
-MO_samples = meta2 %>% filter(Environment == "MO") %>% pull(LibraryID) %>% unique()
+NC_samples = meta %>% filter(Environment == "NC") %>% pull(LibraryID) %>% unique()
+MO_samples = meta %>% filter(Environment == "MO") %>% pull(LibraryID) %>% unique()
 subsetting_results = tibble(
   N=numeric(),
   iter=numeric(),
@@ -59,7 +59,7 @@ for(N in 3:14){
     MO_subset = draw_unique_sample(MO_samples, N)
     
     # Create metadata and counts tables
-    meta_subset = meta2 %>% 
+    meta_subset = meta %>% 
       filter(LibraryID %in% c(NC_subset, MO_subset)) %>%
       dplyr::select(-c(sampleID))
     sampleID = meta_subset %>%
@@ -71,7 +71,7 @@ for(N in 3:14){
                             by=c("Environment", "LibraryID"))
     
     keep_counts = paste(c(NC_subset, MO_subset), collapse="|")
-    count_subset = counts2[,grepl(keep_counts, colnames(counts2))]
+    count_subset = counts[,grepl(keep_counts, colnames(counts))]
     
     # Check the data match up
     if(! all(meta_subset$RowID == colnames(count_subset))){
@@ -129,3 +129,4 @@ subsetting_results %>%
 #   labs(x="Number of samples from each environment",
 #        y="Proportion of significant GxE genes") +
 #   theme_classic()
+

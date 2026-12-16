@@ -15,7 +15,7 @@ OR_fig = ggplot(results %>%
   geom_col(alpha=0.3) + 
   facet_wrap(~metric, nrow=1) +
   theme_classic() +
-  scale_fill_manual(labels=c(sprintf("Allele effect alone (n=%i)", nG), 
+  scale_fill_manual(labels=c(sprintf("Allele effect alone (n=%s)", format(nG, big.mark = ",")), 
                              sprintf("AxE effect alone (n=%i)", nGE),
                              sprintf("Allele and AxE effect (n=%i)", nGGE)), 
                     values=c("red", "blue", "purple"),

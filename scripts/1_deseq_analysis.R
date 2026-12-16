@@ -46,8 +46,9 @@ FIGURES_DIR <- "figures"
 # DATA LOADING
 # ------------------------------------------------------------------------------
 
-meta <- read_tsv(file.path(DATA_DIR, "meta_for_DESeq2.txt"))
-counts_raw <- read_tsv(file.path(DATA_DIR, "counts_for_DESeq2.txt"))
+meta <- read_tsv(file.path(DATA_DIR, "meta_for_DESeq2.txt")) %>%
+  rename("Condition" = "Environment")
+counts_raw <- read_tsv(file.path(DATA_DIR, "hyarq_counts_for_DESeq2.txt"))
 geneids <- counts_raw$Geneid[, drop = TRUE]
 counts <- as.matrix(counts_raw[, -1])
 rownames(counts) <- geneids
@@ -69,6 +70,19 @@ meta <- left_join(meta, sampleID) %>%
 counts_long <- counts %>%
   as_tibble(rownames = "GeneID") %>%
   pivot_longer(-GeneID, names_to = "RowID", values_to = "Count")
+
+# Filter genes to only keep those with, in each Env x Allele group, has >0 reads
+#  and at >3 samples with nonzero read counts.
+
+valid_genes = counts_long %>%
+  inner_join(meta[,c("RowID", "Allele", "Environment")]) %>%
+  group_by(GeneID, Allele, Environment) %>%
+  summarise(sumCount = sum(Count),
+            nNonZero = sum(Count > 0)) %>%
+  ungroup() %>% group_by(GeneID) %>%
+  filter(all(sumCount > 0), all(nNonZero > 3)) %>%
+  distinct(GeneID) %>% ungroup()
+counts = counts[rownames(counts) %in% valid_genes$GeneID, ]
 
 # ------------------------------------------------------------------------------
 # DESEQ2 MODEL
@@ -170,16 +184,19 @@ tested_genes <- toPlot %>%
   pull(GeneID)
 
 # Explicit pre-filter: >10 counts in >5 sample×allele columns
-enough_counts <- counts_long %>%
-  group_by(GeneID) %>%
-  summarise(n_above_10 = sum(Count > 10)) %>%
-  filter(n_above_10 > 5) %>%
-  pull(GeneID)
+# enough_counts <- counts_long %>%
+#   group_by(GeneID) %>%
+#   summarise(n_above_10 = sum(Count > 10)) %>%
+#   filter(n_above_10 > 5) %>%
+#   pull(GeneID)
 
 # Universe = tested AND passes count filter
-universe <- intersect(tested_genes, enough_counts)
-message(sprintf("Pre-filtered universe: %d genes (%d tested, %d pass count filter)",
-                length(universe), length(tested_genes), length(enough_counts)))
+# universe <- intersect(tested_genes, enough_counts)
+universe <- tested_genes
+# message(sprintf("Pre-filtered universe: %d genes (%d tested, %d pass count filter)",
+#                 length(universe), length(tested_genes), length(enough_counts)))
+message(sprintf("Filtered universe: %d genes",
+                length(universe)))
 
 # GxE genes: padj < threshold within universe
 # NA padj → treat as 1.0 (failed independent filtering = non-significant)

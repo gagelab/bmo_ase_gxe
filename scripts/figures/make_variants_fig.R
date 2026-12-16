@@ -56,7 +56,7 @@ for(type in unique(sv_continuous$Category)){
 fisher_bars = ggplot(sv_binary, aes(x=is_gxe, y=Proportion, fill=is_gxe)) +
   geom_col(alpha=0.3, position="dodge") +
   geom_text(x=-Inf, y=Inf, hjust=-0.1, vjust=1.5,
-            mapping=aes(label=sprintf("Fisher p=%0.3f\nOR: %1.2f", Fisher_p, OddsRatio)), 
+            mapping=aes(label=sprintf("Fisher p=%0.1g\nOR: %1.2f", Fisher_p, OddsRatio)), 
             inherit.aes = FALSE, data=test_results,
             size=3) +
   facet_wrap(~Category) +
@@ -96,7 +96,8 @@ mw_dists = ggplot(sv_continuous,
 
 (fisher_bars / mw_dists) + 
   patchwork::plot_layout(guides="collect") & 
-  scale_fill_manual(labels=c("Background Genes (n=11,334)", "AxE Genes (n=219)"), 
+  scale_fill_manual(labels=c(sprintf("Background Genes (n=%s)", format(sum(sv$is_bg), big.mark = ",")), 
+                             sprintf("AxE Genes (n=%i)", sum(sv$is_gxe))), 
                     values=c("black", "blue")) &
   theme(legend.position = "bottom",
         legend.title = element_blank())

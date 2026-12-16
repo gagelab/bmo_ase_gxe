@@ -247,7 +247,8 @@ layout = c("AAA
                          # heights = c(1,4,1,4),
                          design = layout) &
   # plot_annotation(tag_levels = "A") & 
-  scale_fill_manual(labels=c("Background Genes (n=11,334)", "AxE Genes (n=219)"), 
+  scale_fill_manual(labels=c(sprintf("Background Genes (n=%s)", format(sum(dap_gene$is_bg), big.mark = ",")), 
+                             sprintf("AxE Genes (n=%i)", sum(dap_gene$is_gxe))), 
                     values=c("black", "blue")) &
   theme(legend.position = "right",
         legend.title = element_blank(),
