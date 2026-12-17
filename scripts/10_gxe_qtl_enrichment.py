@@ -1,5 +1,5 @@
 """
-8_gxe_qtl_enrichment.py
+10_gxe_qtl_enrichment.py
 ------------------------
 Test whether GxE-ASE genes from the allele-specific expression analysis
 co-localize with GxE phenotypic QTL bins from the IBM population scan.
@@ -19,8 +19,8 @@ Analysis pipeline:
   5. Trait-stratified binary enrichment (per trait, raw GEp < SIG_P_THRESH).
 
 Reads:
-  results/IBM_GxE_results.tsv         (output of 7_map_gxe_qtl.R)
-  data/IBM_recomb_bins_fromGBS.tsv    (output of 6_format_gbs_genotypes.R)
+  results/IBM_GxE_results.tsv         (output of 9_map_gxe_qtl.R)
+  data/IBM_recomb_bins_fromGBS.tsv    (output of 8_format_gbs_genotypes.R)
   data/annotation.gff
   data/GxE_allele_specific_test_results.txt
   data/GxE_gene_IDs.txt
@@ -215,8 +215,7 @@ ase_full["bin_start"]    = assigned["bin_start"].astype(int)
 ase_full["bin_end"]      = assigned["bin_end"].astype(int)
 ase_full["bin_sig"]      = (assigned["stouffer_GEp"] < SIG_P_THRESH) & in_bin
 
-# BUG FIX: include both bg and sig genes (they are mutually exclusive sets,
-# so isin(bg) alone would exclude all 248 GxE genes)
+# Universe = background + GxE genes (the two ID files are mutually exclusive)
 ase_bg = ase_full[ase_full["GeneID"].isin(bg | sig) & ase_full["in_bin"]].copy()
 ase_bg["is_gxe"] = ase_bg["GeneID"].isin(sig)
 print(f"   {len(ase_bg):,} universe genes assigned to a bin")

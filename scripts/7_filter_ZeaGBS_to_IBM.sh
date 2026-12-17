@@ -1,4 +1,20 @@
 #!/bin/bash
+#
+# Subset the public ZeaGBS v2.7 (HapMap v3 GBS) genotype VCF to IBM RILs plus
+# Mo17. Samples are selected from the GBS metadata spreadsheet
+# (GermplasmSet == "IBM" or DNASample == "Mo17") and named as
+# DNASample:LibraryPrepID to match the VCF. The full VCF is tabix-indexed
+# first if no index exists.
+#
+# Reads (download separately; see RERUN_WORKFLOW.md):
+#   data/AllZeaGBSv2.7_publicSamples_metadata20140411.xlsx
+#   data/ZeaGBSv27_publicSamples_raw_AGPv4-181023.vcf.gz
+#
+# Writes:
+#   data/ZeaGBSv27_IBM_raw_AGPv4.vcf.gz   (input to 8_format_gbs_genotypes.R)
+#
+# Requires: tabix, bcftools, python3 with openpyxl
+#
 
 XLSX="./data/AllZeaGBSv2.7_publicSamples_metadata20140411.xlsx"
 FULL_GENO_FILE="./data/ZeaGBSv27_publicSamples_raw_AGPv4-181023.vcf.gz"  # set this

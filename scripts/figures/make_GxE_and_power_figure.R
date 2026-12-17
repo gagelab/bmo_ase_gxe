@@ -1,3 +1,19 @@
+# make_GxE_and_power_figure.R
+#
+# Figure 1: GxE-ASE genes and the subsampling power analysis.
+#
+# Reads:
+#   results/n_siginificant_subsampling.txt   (from 2_subsample_test_GxE.R)
+#   data/DEG_GxE_results.txt                 (from 1_deseq_analysis.R)
+#   data/hyarq_counts_for_DESeq2.txt
+#   data/meta_for_DESeq2.txt
+#
+# Writes:
+#   figures/1_GxE_genes_and_subsample.png
+#   figures/1_GxE_genes_and_subsample.pdf
+#
+# Run from the repository root.
+
 library(tidyverse)
 library(patchwork)
 

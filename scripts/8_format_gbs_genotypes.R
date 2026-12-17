@@ -1,5 +1,5 @@
 ################################################################################
-# 6_format_gbs_genotypes.R
+# 8_format_gbs_genotypes.R
 #
 # Build IBM recombination bins from HapMap v3 GBS data.
 #

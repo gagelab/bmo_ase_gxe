@@ -1,3 +1,17 @@
+# make_G_vs_GxE_figure.R
+#
+# Figure 4: promoter variant and DAP-seq enrichment for GxE-only, G-only and
+# GxE+G genes relative to genes that are neither.
+#
+# Reads:
+#   results/g_gene_enrichment.tsv   (from 6_g_gene_enrichment.py)
+#
+# Writes:
+#   figures/4_compare_G_GxE.pdf
+#   figures/4_compare_G_GxE.png
+#
+# Run from the repository root.
+
 library(tidyverse)
 library(patchwork)
 

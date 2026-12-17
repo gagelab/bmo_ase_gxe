@@ -1,5 +1,5 @@
 ################################################################################
-# 7_map_gxe_qtl.R
+# 9_map_gxe_qtl.R
 #
 # Two-stage GxE QTL scan across the IBM (Intermated B73 x Mo17) population
 # for 19 NAM phenotypic traits.
@@ -24,7 +24,7 @@
 #                      than once per marker.
 #
 # Reads:
-#   data/IBM_recomb_bins_fromGBS.tsv   (output of 6_format_gbs_genotypes.R)
+#   data/IBM_recomb_bins_fromGBS.tsv   (output of 8_format_gbs_genotypes.R)
 #   data/IBM_Name_M00_Z017_decoder.txt
 #   data/NAM_all_traits.txt
 #

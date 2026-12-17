@@ -1,3 +1,17 @@
+# make_variants_fig.R
+#
+# Figure 2: promoter sequence variants (SNPs, small and large indels) in
+# GxE-ASE vs background genes.
+#
+# Reads:
+#   results/sv_per_gene.tsv   (from 4_sv_enrichment.py)
+#
+# Writes:
+#   figures/2_variants_fig.pdf
+#   figures/2_variants_fig.png
+#
+# Run from the repository root.
+
 library(tidyverse)
 library(patchwork)
 
