@@ -194,25 +194,42 @@ render_bold_summary <- function(model, table_title) {
     )
 }
 
-# HELPER: Plot Model Comparisons with Safe HTML Table Output
-plot_model_comparison <- function(lasso_tune, svm_tune, rf_tune, log_tune, dataset_name = "") {
+# HELPER: Collect out-of-fold predictions from the best tuning parameters of each model
+collect_best_predictions <- function(lasso_tune, svm_tune, rf_tune, log_tune) {
   best_pen <- select_best(lasso_tune, metric = "roc_auc")
   best_svm <- select_best(svm_tune, metric = "roc_auc")
   best_rf  <- select_best(rf_tune, metric = "roc_auc")
-  
+
   lasso_preds <- collect_predictions(lasso_tune) |> filter(penalty == best_pen$penalty) |> mutate(model = "LASSO")
   svm_preds   <- collect_predictions(svm_tune) |> inner_join(best_svm, by = c("cost", "rbf_sigma")) |> mutate(model = "SVM")
   rf_preds    <- collect_predictions(rf_tune) |> inner_join(best_rf, by = c("mtry", "min_n")) |> mutate(model = "Random Forest")
   log_preds   <- collect_predictions(log_tune) |> mutate(model = "Logistic Regression")
-  
-  combined_preds <- bind_rows(lasso_preds, svm_preds, rf_preds, log_preds)
-  
-  auc_table <- combined_preds |> 
-    group_by(model) |> 
-    roc_auc(truth = is_gxe, .pred_TRUE, event_level = "first") |> 
-    ungroup() |> 
-    select(Model = model, Metric = .metric, Estimate = .estimate) |> 
-    mutate(Estimate = round(Estimate, 4)) # Fix: No leading dot here anymore!
+
+  bind_rows(lasso_preds, svm_preds, rf_preds, log_preds)
+}
+
+# HELPER: Cross-validated ROC AUC per model (rounded to 4 decimals)
+compute_model_aucs <- function(combined_preds) {
+  combined_preds |>
+    group_by(model) |>
+    roc_auc(truth = is_gxe, .pred_TRUE, event_level = "first") |>
+    ungroup() |>
+    select(Model = model, Metric = .metric, Estimate = .estimate) |>
+    mutate(Estimate = round(Estimate, 4))
+}
+
+# HELPER: ROC AUC per model from a run_all_mods() result, for summary tables
+get_model_aucs <- function(mods) {
+  collect_best_predictions(mods$lasso$data, mods$svm$data, mods$rf$data, mods$logistic$data) |>
+    compute_model_aucs() |>
+    select(Model, Estimate)
+}
+
+# HELPER: Plot Model Comparisons with Safe HTML Table Output
+plot_model_comparison <- function(lasso_tune, svm_tune, rf_tune, log_tune, dataset_name = "") {
+  combined_preds <- collect_best_predictions(lasso_tune, svm_tune, rf_tune, log_tune)
+
+  auc_table <- compute_model_aucs(combined_preds)
   
   roc_plot <- combined_preds |> 
     group_by(model) |> 

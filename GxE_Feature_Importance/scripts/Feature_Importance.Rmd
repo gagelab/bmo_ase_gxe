@@ -13,9 +13,6 @@ knitr::opts_chunk$set(echo = TRUE,
                       message = FALSE, 
                       warning = FALSE, 
                       comment = TRUE, out.width="110%", 
-                      cache = TRUE,
-                      cache.path = "../../../bmo_ase_gxe_nogit/Feature_importance_cache/", 
-                      fig.path = "../../../bmo_ase_gxe_nogit/Feature_importance_cache/Figures/",
                       results='asis')
 
 library(tidyverse)
@@ -214,9 +211,16 @@ pander::pander(predictive_signals, caption = "Standalone Predictive Capacity per
 
 
 ```{r}
-# selecting the best AUC features
-best_AUC <- sv_dap |> 
-  select(is_gxe, n_small_indel, n_SNP, n_snp_total, n_small_indel_no_peak,  n_snp_shared , n_small_indel_total, n_snp_no_peak, frac_diff)
+# Select features with individual AUC > 0.550 and some shared information with is_gxe
+# (Mutual Information > 0), computed from the univariate results above
+best_AUC_features <- predictive_signals |>
+  filter(Univariate_AUC > 0.550, Mutual_Information > 0) |>
+  pull(Variable)
+
+cat("Features used:", paste0("`", best_AUC_features, "`", collapse = ", "), "\n\n")
+
+best_AUC <- sv_dap |>
+  select(is_gxe, all_of(best_AUC_features))
 
 Best_AUC_Models<- run_all_mods(best_AUC, Group_title = "Individual AUC > 0.550")
 
@@ -500,115 +504,62 @@ ggsave("../../../bmo_ase_gxe_nogit/Features_Boruta_AUC.png", p1)
 # Summary Tables
 
 ```{r}
-gxe_features_ref <- tibble(
-  `Feature Name` = c(
-    "n_snp_total",
-    "n_snp_shared",
-    "n_sv_total",
-    "n_small_indel_total",
-    "n_snp_no_peak",
-    "n_SNP",
-    "n_small_indel",
-    "frac_diff",
-    "n_small_indel_shared",
-    "n_snp_genotype_spec",
-    "n_diff",
-    "n_snp_b73spec",
-    "n_b73spec"
-  ),
-  `Extended Feature Name` = c(
-    "Total Promoter SNPs (DAP Consolidated)",
-    "Promoter SNPs Overlapping Shared Peaks",
-    "Total Promoter Structrual Variants",
-    "Total Promoter Small Indels (DAP Consolidated)",
-    "Promoter SNPs with No Peak Overlap",
-    "Total Baseline Promoter SNPs",
-    "Total Baseline Promoter Small Indels",
-    "Fraction of Genotype-Specific DAP Peaks",
-    "Promoter Small Indels with Overlapping Shared Peaks",
-    "Total SNPs Overlapping any Genotype-specific Peak",
-    "Total Genotype-specific Peaks (B73-specific + Mo17-specific)",
-    "SNPs Overlapping B73-specific Peaks",
-    "Count of B73-specific DAP Peaks in Promoter"
-  ),
-  `Data Type` = c(
-    "DAP_seq",
-    "DAP_seq",
-    "Structural Variants",
-    "DAP_seq",
-    "DAP_seq",
-    "Structural Variants",
-    "Structural Variants",
-    "DAP_seq",
-    "DAP_seq",
-    "DAP_seq",
-    "DAP_seq",
-    "DAP_seq",
-    "DAP_seq"
-  ),
-  `Boruta Importance` = c(
-    0.753,
-    0.659,
-    0.654,
-    0.647,
-    0.640,
-    0.639,
-    0.570,
-    0.570,
-    0.545,
-    0.512,
-    0.499,
-    0.390,
-    0.355
-  ),
-  `Univariate AUC` = c(
-    0.592, 
-    0.580, 
-    0.572, 
-    0.571,
-    0.553,
-    0.568,
-    0.586,
-    0.584,
-    0.561,
-    0.574,
-    0.573,
-    0.566,
-    0.557
-  ),
-  `Mutual Information` = c(
-    0.0006, 
-    0.0004, 
-    0.0003, 
-    0.0005,
-    0.0001,
-    0.0001,
-    0.0001,
-    0.0018,
-    0.0005,
-    0.0005,
-    0.0003,
-    0.0004,
-    0.0005
-  ),
-  `Biological Description` = c(
+# Hand-written descriptions for the features reported in the summary table.
+# All numeric columns are computed below from the Boruta and univariate results,
+# so they update automatically when the input data change.
+feature_descriptions <- tribble(
+  ~`Feature Name`, ~`Extended Feature Name`, ~`Biological Description`,
+  "n_snp_total", "Total Promoter SNPs (DAP Consolidated)",
     "The total count of Single Nucleotide Polymorphisms (SNPs) located within the gene's promoter region (+/-500bp from the Transcription Start Site), mapped within the DAP-seq consolidated framework.",
+  "n_snp_shared", "Promoter SNPs Overlapping Shared Peaks",
     "The count of promoter SNPs that physically overlap with documented DAP-seq transcription factor binding peaks for both B73 and Mo17 genotypes, representing variants in promoter regions.",
+  "n_sv_total", "Total Promoter Structrual Variants",
     "The count of B73/Mo17 structural varients detected within the gene's promoter region, capturing sequence divergence between the parent genotypes.",
+  "n_small_indel_total", "Total Promoter Small Indels (DAP Consolidated)",
     "The total count of small insertions or deletions (< 50 bp) in the promoter region, tracked within the consolidated DAP-seq overlap architecture.",
+  "n_snp_no_peak", "Promoter SNPs with No Peak Overlap",
     "The count of promoter SNPs that do not physically overlap with any documented DAP-seq transcription factor binding peak, representing variants in non-binding promoter regions.",
+  "n_SNP", "Total Baseline Promoter SNPs",
     "The total baseline count of SNPs detected within the gene's promoter region.",
+  "n_small_indel", "Total Baseline Promoter Small Indels",
     "The total baseline count of small insertions or deletions (< 50 bp) detected within the gene's promoter region.",
+  "frac_diff", "Fraction of Genotype-Specific DAP Peaks",
     "The proportion of total transcription factor binding peaks in the promoter region that are genotype-specific (either B73-only or Mo17-only), serving as an index of localized regulatory divergence.",
+  "n_small_indel_shared", "Promoter Small Indels with Overlapping Shared Peaks",
     "The count of small insertions or deletions (< 50 bp) in the promoter region that overlap with DAP-seq transcription factor binding peak.",
+  "n_snp_genotype_spec", "Total SNPs Overlapping any Genotype-specific Peak",
     "The count of promoter SNPs that physically overlap with genotype specific DAP-seq peaks (transcription factor binding sites present in the B73 or Mo17 genotype).",
+  "n_diff", "Total Genotype-specific Peaks (B73-specific + Mo17-specific)",
     "The count of genotype specific promoter sites (transcription factor binding sites present in the B73 and Mo17 genotype).",
+  "n_snp_b73spec", "SNPs Overlapping B73-specific Peaks",
     "The count of promoter SNPs that physically overlap with B73 DAP-seq peaks.",
+  "n_b73_spec", "Count of B73-specific DAP Peaks in Promoter",
     "The count of DAP-seq peaks in the promoter region of B73."
-  )
 )
 
-# Preview the complete table
+# Pull the computed metrics for each feature from the univariate and Boruta results
+feature_metrics <- predictive_signals |>
+  left_join(bo_tab, by = c("Variable" = "Features")) |>
+  transmute(
+    `Feature Name`       = Variable,
+    `Data Type`          = if_else(Source == "SV Only", "Structural Variants", "DAP_seq"),
+    `Boruta Importance`  = round(meanImp, 3),
+    `Univariate AUC`     = round(Univariate_AUC, 3),
+    `Mutual Information` = Mutual_Information
+  )
+
+# Stop early if a described feature is missing from the results (e.g. a renamed column)
+missing_features <- setdiff(feature_descriptions$`Feature Name`, feature_metrics$`Feature Name`)
+if (length(missing_features) > 0) {
+  stop("Summary table features not found in the results: ", paste(missing_features, collapse = ", "))
+}
+
+gxe_features_ref <- feature_descriptions |>
+  left_join(feature_metrics, by = "Feature Name") |>
+  select(`Feature Name`, `Extended Feature Name`, `Data Type`, `Boruta Importance`,
+         `Univariate AUC`, `Mutual Information`, `Biological Description`) |>
+  arrange(desc(`Boruta Importance`))
+
 write_tsv(gxe_features_ref, file = "../../../bmo_ase_gxe_nogit/GxE_feature_importance.tsv", quote = "all")
 
 pander(gxe_features_ref)
@@ -617,13 +568,16 @@ pander(gxe_features_ref)
 
 
 ```{r}
-# Create the consolidated data frame with all three conditions
-model_comparison <- tibble(
-  Model = c("LASSO", "Logistic_Regression", "Random_Forest", "SVM"),
-  All_Features_AUC = c(0.5667, 0.5805, 0.5926, 0.5642),
-  Boruta_Confirmed_Features_AUC = c(0.5783, 0.5887, 0.5870, 0.5616),
-  Univariate_Filtered_Features_AUC = c(0.5930, 0.5981, 0.5755, 0.5784)
-)
+# Cross-validated ROC AUC for each model under the three feature sets
+model_comparison <- list(
+  All_Features_AUC                 = SV_DAP_Models_All,
+  Boruta_Confirmed_Features_AUC    = SV_DAP_Models_Boruta,
+  Univariate_Filtered_Features_AUC = Best_AUC_Models
+) |>
+  imap(\(mods, set) get_model_aucs(mods) |> rename(!!set := Estimate)) |>
+  reduce(left_join, by = "Model") |>
+  mutate(Model = str_replace_all(Model, " ", "_")) |>
+  arrange(Model)
 
 write_tsv(model_comparison, file = "../../../bmo_ase_gxe_nogit/GxE_prediction_models_AUC.tsv")
 
