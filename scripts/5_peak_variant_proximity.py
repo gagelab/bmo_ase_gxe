@@ -1,10 +1,10 @@
 """
-10_peak_variant_proximity.py
------------------------------
+5_peak_variant_proximity.py
+---------------------------
 Test whether genotype-specific DAP-seq peaks sit in more polymorphic
 sequence than shared peaks, within gene promoter regions.
 
-Hypothesis (from prior work): allele-specific TF binding is enriched
+Hypothesis: allele-specific TF binding is enriched
 for nearby sequence variation. The prediction is that B73-specific and
 Mo17-specific peaks have more Mo17/B73 variants within a flanking window
 than shared peaks do.

@@ -1,3 +1,18 @@
+# make_dap_figure.R
+#
+# Figure 3: genotype-specific DAP-seq peaks in promoters of GxE-ASE vs
+# background genes, overall and per TF.
+#
+# Reads:
+#   results/dap_seq_per_gene.tsv   (from 3_dap_seq_analysis.py)
+#   results/dap_seq_per_tf.tsv     (from 3_dap_seq_analysis.py)
+#
+# Writes:
+#   figures/3_dap_fig.pdf
+#   figures/3_dap_fig.png
+#
+# Run from the repository root.
+
 library(tidyverse)
 library(patchwork)
 

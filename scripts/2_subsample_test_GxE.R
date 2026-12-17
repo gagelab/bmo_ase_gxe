@@ -1,3 +1,26 @@
+################################################################################
+# 2_subsample_test_GxE.R
+#
+# Power analysis by subsampling: how many GxE-ASE genes are detected as the
+# number of libraries per environment decreases?
+#
+# For each sample size N = 3..14 libraries per environment, draws up to
+# niter (100) unique random subsets of libraries in each environment (fewer
+# when there are fewer possible combinations; one run at N = 14), refits the
+# DESeq2 ASE model from 1_deseq_analysis.R (size factors = 1, same design),
+# and counts genes with GxE padj < pthresh (0.1). results() is called with
+# independentFiltering = FALSE.
+#
+# Reads:
+#   data/DESeq2_results.rdata   (from 1_deseq_analysis.R; filtered counts + meta)
+#
+# Writes:
+#   results/n_siginificant_subsampling.txt
+#       N, iter, nSig (number of genes with padj < pthresh), nTest (genes
+#       with a valid p-value), median_p (median raw p of significant genes)
+#
+# Figures from these results are made by figures/make_GxE_and_power_figure.R.
+################################################################################
 # setwd("~/projects/bmo_ase/gxe_ase/")
 
 library(tidyverse)
@@ -7,7 +30,8 @@ library(DESeq2)
 pthresh = 0.1
 niter=100
 
-# TODO: Need to make sure sampling doesn't replicate
+# Each subsample of N libraries per environment is drawn without repeating a
+# previously drawn combination (see draw_unique_sample()).
 
 load("data/DESeq2_results.rdata")
 
@@ -54,7 +78,7 @@ for(N in 3:14){
     
     # Sample and subset data to N samples
     NC_subset = draw_unique_sample(NC_samples, N)
-    # Use setequal() to make sure NC_subset doesn't occur in previous samples
+    # draw_unique_sample() guarantees this combination has not been drawn before
     
     MO_subset = draw_unique_sample(MO_samples, N)
     

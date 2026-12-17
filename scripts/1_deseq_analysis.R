@@ -1,34 +1,38 @@
 ################################################################################
-# 0_deseq_analysis.R
+# 1_deseq_analysis.R
 #
-# GxE allele-specific expression analysis using DESeq2.
-# This is a corrected copy of 0_deseq.R with the following changes:
+# Allele-specific expression (ASE) and allele-by-environment (GxE) analysis of
+# B73 x Mo17 hybrids grown in two environments (MO, NC) using DESeq2.
 #
-#   1. FIXED BUG — toPlot/bg_genes forward reference:
-#      In the original script, `toPlot` (used to define sig_ge and bg_genes at
-#      lines 62-94) was not constructed until lines 105-112. The code only ran
-#      correctly in interactive mode. This version defines toPlot and bg_genes
-#      immediately after DESeq2 results are extracted.
+# Steps:
+#   1. Load allele-specific counts (Ref = B73, Alt = Mo17) and sample metadata.
+#   2. Filter genes: in every Environment x Allele group, >0 total reads and
+#      >3 samples with nonzero counts.
+#   3. Fit ~ Environment + Environment:sampleID + Environment:Allele with size
+#      factors fixed at 1, and extract:
+#        - the allelic ratio (log2 Alt/Ref) within each environment
+#        - the GxE contrast (difference in allelic ratio between environments)
+#      results() is called with independentFiltering = FALSE, so BH adjustment
+#      is applied across all tested genes.
+#   4. Define gene sets:
+#        - GxE genes:  GxE padj < padj_thresh (0.1)
+#        - background: tested genes that are not GxE genes
+#        - G genes:    padj < 0.1 in both environments, same direction
+#   5. Fit an Environment-only model on the same counts (total expression
+#      differences between environments).
 #
-#   2. ADDED — padj column in output:
-#      The original toPlot join omitted padj from the `ge` results object.
-#      DEG_GxE_results.txt now includes padj.
+# Reads:
+#   data/meta_for_DESeq2.txt
+#   data/hyarq_counts_for_DESeq2.txt
 #
-#   3. CHANGED — GxE threshold: p < 0.1 -> padj < 0.1:
-#      FDR < 0.1 (Benjamini-Hochberg) is more principled than raw p < 0.1.
-#      Threshold sensitivity analysis confirms all enrichment signals
-#      strengthen at this threshold (DAP OR 1.89, SV OR 3.14, indel×DAP OR
-#      1.88) with a clean background of comparable size (~11,389 genes).
-#
-#   4. ADDED — explicit pre-filter for background gene set:
-#      Background genes must have >10 counts in >5 sample×allele columns.
-#      This was already the implicit filter in the original analysis (the
-#      intersection of tested genes and this count filter happened to produce
-#      exactly 11,637 genes), but is now explicitly coded and documented.
-#      The pre-filter ensures all background genes had sufficient expression
-#      to be realistically testable for allele-specific effects, providing a
-#      biologically meaningful comparison universe.
-#
+# Writes:
+#   data/DESeq2_results.rdata                  (mo_ratio, nc_ratio, ge, dds2, meta, counts)
+#   data/DEG_GxE_results.txt                   (per-environment LFC/padj + GxE pvalue/padj)
+#   data/GxE_allele_specific_test_results.txt  (full DESeq2 output for the GxE contrast)
+#   data/GxE_gene_IDs.txt
+#   data/background_gene_IDs.txt
+#   data/DEG_Env_results.txt                   (Environment-only model results)
+#   data/G_gene_IDs.txt
 ################################################################################
 
 library(tidyverse)
@@ -71,8 +75,8 @@ counts_long <- counts %>%
   as_tibble(rownames = "GeneID") %>%
   pivot_longer(-GeneID, names_to = "RowID", values_to = "Count")
 
-# Filter genes to only keep those with, in each Env x Allele group, has >0 reads
-#  and at >3 samples with nonzero read counts.
+# Filter genes: keep those that, in every Environment x Allele group, have >0
+#  total reads and >3 samples (i.e., at least 4 of 14) with nonzero counts.
 
 valid_genes = counts_long %>%
   inner_join(meta[,c("RowID", "Allele", "Environment")]) %>%
@@ -127,10 +131,8 @@ message("DESeq2 results saved to data/DESeq2_results.rdata")
 # ------------------------------------------------------------------------------
 # BUILD RESULTS TABLE (toPlot)
 #
-# ORIGINAL BUG: toPlot was constructed at the bottom of the script but used
-# near the top to define sig_ge and bg_genes. Fixed here by constructing
-# toPlot immediately after results extraction.
-# Also fixed: padj was missing from the original join; now included.
+# One row per gene: per-environment allelic log2FC and padj (MO, NC) plus the
+# GxE interaction pvalue and padj.
 # ------------------------------------------------------------------------------
 
 toPlot <- full_join(
@@ -154,8 +156,8 @@ write_tsv(toPlot, file.path(DATA_DIR, "DEG_GxE_results.txt"))
 message("GxE results written to data/DEG_GxE_results.txt")
 
 # Write full DESeq2 GxE output (baseMean, log2FoldChange, lfcSE, stat, pvalue, padj).
-# Used by scripts 5, 6, 9, and null_results scripts.  Complements DEG_GxE_results.txt
-# (which has MO/NC per-environment LFCs) with baseMean and the interaction stat.
+# Complements DEG_GxE_results.txt (which has MO/NC per-environment LFCs) with
+# baseMean and the interaction test statistic.
 write_tsv(as_tibble(ge, rownames = "GeneID"),
           file.path(DATA_DIR, "GxE_allele_specific_test_results.txt"))
 message("Full GxE DESeq2 results written to data/GxE_allele_specific_test_results.txt")
@@ -163,20 +165,10 @@ message("Full GxE DESeq2 results written to data/GxE_allele_specific_test_result
 # ------------------------------------------------------------------------------
 # GENE SET DEFINITIONS
 #
-# GxE gene set: padj < padj_thresh AND in pre-filtered universe
-#
-# Background gene set (pre-filter):
-#   Genes that (a) were tested in the DESeq2 model (have a pvalue) AND
-#   (b) have >10 counts in >5 sample×allele columns.
-#   This ensures background genes had sufficient expression to be realistically
-#   testable for allele-specific effects.
-#   This filter was implicitly applied in the original analysis; it is now
-#   explicitly documented.
-#
-# NOTE: DESeq2's independent filtering assigns NA padj to low-expressed genes
-# that fail its adaptive count threshold. These are treated as padj = 1 for
-# threshold purposes (they are genuinely non-significant; median pvalue ~0.84).
-# Their presence does not affect the GxE set; they join the background.
+# Universe: genes that pass the expression filter above and have a valid
+#   GxE p-value from DESeq2.
+# GxE gene set: universe genes with GxE padj < padj_thresh.
+# Background gene set: universe genes that are not in the GxE set.
 # ------------------------------------------------------------------------------
 
 # Genes that were tested (have a valid pvalue)
@@ -184,7 +176,7 @@ tested_genes <- toPlot %>%
   drop_na(pvalue) %>%
   pull(GeneID)
 
-# Explicit pre-filter: >10 counts in >5 sample×allele columns
+# Alternative count pre-filter (not used): >10 counts in >5 sample×allele columns
 # enough_counts <- counts_long %>%
 #   group_by(GeneID) %>%
 #   summarise(n_above_10 = sum(Count > 10)) %>%
@@ -200,7 +192,7 @@ message(sprintf("Filtered universe: %d genes",
                 length(universe)))
 
 # GxE genes: padj < threshold within universe
-# NA padj → treat as 1.0 (failed independent filtering = non-significant)
+# NA padj → treated as 1.0 (non-significant)
 padj_vec <- toPlot$padj
 padj_vec[is.na(padj_vec)] <- 1.0
 names(padj_vec) <- toPlot$GeneID
@@ -241,17 +233,15 @@ write_tsv(as_tibble(e_res, rownames = "GeneID"), file.path(DATA_DIR, "DEG_Env_re
 # ------------------------------------------------------------------------------
 # G GENE SET (constitutive allele-specific expression)
 #
-# G genes have a consistent allelic imbalance in BOTH environments — Mo17/B73
-# ratio is shifted the same direction in MO and NC.
+# G genes have a consistent allelic imbalance in BOTH environments — the
+# Mo17/B73 ratio is shifted in the same direction in MO and NC.
 #
-# Definition (stricter than the original raw-p < 0.05 approach):
+# Definition:
 #   (1) FDR < padj_thresh (0.1) in BOTH the MO-specific and NC-specific allele
 #       ratio tests (MO_padj and NC_padj columns in toPlot).
-#   (2) Same sign of log2FC in both environments — guards against genes where
-#       independent filtering happens to yield low padj in both environments
-#       even when allele ratios point in opposite directions, which would
-#       actually be a GxE gene, not a G gene.
-#   (3) Restricted to the pre-filtered universe for comparability with GxE.
+#   (2) Same sign of log2FC in both environments (genes significant in both
+#       environments but with opposite allelic ratios are not G genes).
+#   (3) Restricted to the same tested universe as the GxE gene set.
 #
 # NA padj → treated as 1.0, consistent with the GxE definition above.
 # ------------------------------------------------------------------------------

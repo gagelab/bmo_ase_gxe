@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-2b_dap_seq_analysis.py
+3_dap_seq_analysis.py
 
 Generates three DAP-seq derived result files from raw peak files + annotation:
 
@@ -24,12 +24,16 @@ Generates three DAP-seq derived result files from raw peak files + annotation:
                 log2OR_diff, log2OR_any, [key, v5_geneID, tf_family for annotated TFs]
 
   3. results/indel_dap_overlap_per_gene.tsv
-       Backward-compatible file: per-gene counts of small indels (< 50 bp)
-       overlapping DAP peaks. Columns: gene, is_gxe, is_bg, n_b73spec,
-       n_mo17spec, n_shared, n_no_peak, n_genotype_spec, n_total.
-       (All variant types are now also in dap_seq_per_gene.tsv.)
+       Per-gene counts of small indels (< 50 bp) overlapping DAP peaks
+       (the same values as the n_indel_* columns of dap_seq_per_gene.tsv).
+       Columns: gene, is_gxe, is_bg, n_b73spec, n_mo17spec, n_shared,
+       n_no_peak, n_genotype_spec, n_total.
 
-  This script replaces the inline Step 3 flag-update code in RERUN_WORKFLOW.md.
+  Peak coordinates: B73-specific and shared peaks are in B73 v5 coordinates
+  (columns 1-3 of *_withcoords.tsv). Mo17-specific peaks are called in Mo17
+  coordinates, so their B73 v5 positions are taken from the CrossMap-lifted
+  interval in columns 11-13; peaks that did not lift are skipped.
+
   Run after 1_deseq_analysis.R (which produces GxE_gene_IDs.txt / background_gene_IDs.txt).
 
   Runtime: ~5-10 min (peak-file loading dominates).
@@ -137,11 +141,10 @@ def _load_narrowpeak(fpath, col_chr=0, col_start=1, col_end=2):
     Load a _withcoords.tsv peak file.  Returns dict: chr → (sorted start array, end array).
 
     B73-specific and shared peak files:  use cols 0,1,2 (B73 peak coordinates).
-    Mo17-specific peak files:            use cols 10,11,12 (B73 gene coordinates assigned
-                                         by bedtools closest; Mo17 peak coords in cols 0-2
-                                         are in Mo17 genome space and cannot be intersected
+    Mo17-specific peak files:            use cols 10,11,12 (peak interval lifted to
+                                         B73 v5 coordinates; cols 0-2 are in Mo17
+                                         genome space and cannot be intersected
                                          directly with B73 promoter windows).
-    This matches the approach in scripts/6_tf_gxe_mechanism.py (load_peaks_from_dir).
     """
     peaks_by_chr = {}
     buf = {}
@@ -252,7 +255,7 @@ for i_tf, tf in enumerate(all_tfs):
         print(f"   {i_tf+1}/{len(all_tfs)} TFs  ({time.time()-t0:.0f}s)", flush=True)
 
     # B73-specific and shared peaks: cols 0,1,2 are B73 genome coordinates.
-    # Mo17-specific peaks: cols 10,11,12 are bedtools-assigned B73 gene locus
+    # Mo17-specific peaks: cols 10,11,12 are the peak lifted to B73 v5
     # coordinates (cols 0-2 are Mo17 genome coordinates, not usable with B73 GFF).
     peaks_b73  = _load_narrowpeak(b73_by_tf[tf])   if tf in b73_by_tf   else {}
     peaks_mo17 = _load_narrowpeak(mo17_by_tf[tf], col_chr=10, col_start=11, col_end=12) \
@@ -529,7 +532,7 @@ col_order = col_order_dap + var_col_order
 proms[col_order].to_csv(f"{RESULTS}/dap_seq_per_gene.tsv", sep='\t', index=False)
 print(f"\n   Saved dap_seq_per_gene.tsv ({len(proms):,} genes, {len(col_order)} columns)")
 
-# Keep indel_dap_overlap_per_gene.tsv for backward compatibility (small indels only)
+# Write small-indel x peak overlaps as a separate per-gene table
 olap_df = pd.DataFrame({
     'gene':            proms['gene'].values,
     'is_gxe':          is_gxe_arr,

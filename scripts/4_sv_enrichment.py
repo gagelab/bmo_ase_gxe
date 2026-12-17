@@ -1,19 +1,38 @@
 """
-sv_enrichment.py
-----------------
-Tests whether GxE-ASE genes have more B73/Mo17 structural variants (small
-indels <50bp, large indels >50bp) in their promoter regions compared to
-background genes.
+4_sv_enrichment.py
+------------------
+Tests whether GxE-ASE genes have more B73/Mo17 sequence variants (SNPs, small
+indels <50 bp, large indels >=50 bp) in their promoter regions than background
+genes.
 
 Hypothesis: cis-regulatory sequence differences between B73 and Mo17 in the
-promoter region are a mechanistic driver of GxE-ASE, so GxE-ASE genes should
-be enriched for any class of SV in their promoters.
+promoter region contribute to GxE-ASE, so GxE-ASE genes should be enriched for
+variants in their promoters.
 
-Tests:
-  1. Binary Fisher's exact: proportion of genes with ≥1 variant (any class)
-  2. Count comparison: Mann-Whitney U on variant count per gene
-  3. Per-class breakdown (small indels, large indels)
-  4. Effect of variant class and window distance from TSS
+Promoter windows are PROMO_UP bp upstream to PROMO_DOWN bp downstream of the
+TSS (strand-aware; -2000/+500), taken from the windows written by
+3_dap_seq_analysis.py. A variant is counted if its POS falls in the window.
+
+Tests (GxE vs background):
+  1. Fisher's exact test on the proportion of genes with >=1 variant
+  2. One-sided Mann-Whitney U on variant count per gene
+     (each variant class and all classes combined)
+  3. Variant presence by distance-from-TSS bin, per variant class
+
+Reads:
+  results/dap_seq_per_gene.tsv   (promoter windows and gene flags; from script 3)
+  data/GxE_gene_IDs.txt
+  data/background_gene_IDs.txt
+  data/Mo17_toB73v5_paf_syri_noStartPOS0_SNPs.vcf
+  data/Mo17_toB73v5_paf_syri_noStartPOS0_INDELs_less50bp.vcf
+  data/Mo17_toB73v5_paf_syri_noStartPOS0_INDELs_more50bp.vcf
+
+Writes:
+  results/sv_enrichment_results.tsv   (per-class Fisher and Mann-Whitney results)
+  results/sv_distance_results.tsv     (per-class, per-distance-bin results)
+  results/sv_per_gene.tsv             (per-gene variant counts by class)
+  figures/sv_enrichment_figure.png
+  figures/sv_distance_figure.png
 """
 
 import pandas as pd
