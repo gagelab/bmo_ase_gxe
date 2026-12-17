@@ -87,7 +87,8 @@ for(N in 3:14){
     dds_sub = DESeq(dds_sub,
                     parallel = TRUE,
                     quiet=TRUE)
-    ge = results(dds_sub, contrast=list("EnvironmentMO.AlleleAlt", "EnvironmentNC.AlleleAlt"))
+    ge = results(dds_sub, contrast=list("EnvironmentMO.AlleleAlt", "EnvironmentNC.AlleleAlt"),
+                 independentFiltering = FALSE)
     n_sig = sum(ge$padj < pthresh, na.rm = TRUE)
     ntest = sum(!is.na(ge$pvalue))
     

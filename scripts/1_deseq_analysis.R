@@ -1,5 +1,5 @@
 ################################################################################
-# 0_deseq_padj01.R
+# 0_deseq_analysis.R
 #
 # GxE allele-specific expression analysis using DESeq2.
 # This is a corrected copy of 0_deseq.R with the following changes:
@@ -111,12 +111,13 @@ sizeFactors(dds2) <- rep(1, nrow(meta))
 dds2 <- DESeq(dds2)
 
 # Environment-specific allelic ratios (log2 Alt/Ref in each environment)
-mo_ratio <- results(dds2, name = "EnvironmentMO.AlleleAlt")
-nc_ratio <- results(dds2, name = "EnvironmentNC.AlleleAlt")
+mo_ratio <- results(dds2, name = "EnvironmentMO.AlleleAlt", independentFiltering = FALSE)
+nc_ratio <- results(dds2, name = "EnvironmentNC.AlleleAlt", independentFiltering = FALSE)
 
 # GxE interaction: tests whether the Alt/Ref ratio DIFFERS between environments
 ge <- results(dds2, contrast = list("EnvironmentMO.AlleleAlt",
-                                     "EnvironmentNC.AlleleAlt"))
+                                     "EnvironmentNC.AlleleAlt"),
+              independentFiltering = FALSE)
 
 # Save DESeq2 objects for downstream analyses (co-expression VST extraction, etc.)
 save(mo_ratio, nc_ratio, ge, dds2, meta, counts,
@@ -233,7 +234,7 @@ dds_e <- DESeqDataSetFromMatrix(
   design    = ~ Environment
 )
 dds_e  <- DESeq(dds_e)
-e_res  <- results(dds_e)
+e_res  <- results(dds_e, independentFiltering = FALSE)
 sig_e  <- rownames(e_res)[!is.na(e_res$pvalue) & e_res$pvalue < 0.05]
 write_tsv(as_tibble(e_res, rownames = "GeneID"), file.path(DATA_DIR, "DEG_Env_results.txt"))
 
