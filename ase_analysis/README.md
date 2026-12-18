@@ -1,35 +1,77 @@
 # Allele-Specific Expression Analysis
 
-These scripts were adapted and modified from the ASEPipeline developed for the Hu et al. (2022) study, *Allele-specific Expression Reveals Multiple Paths to Highland Adaptation in Maize*. The original scripts are available in the [Maize Highland Adaptation allele-specific expression repository](https://github.com/hh622/Maize_Highland_Adaptation_allele_specific_expression).
+Allele-specific fragment counts were generated using [HyARQ](https://github.com/gagelab/hyarq) (Deb et al. 2026). One-to-one gene pairs between B73 and Mo17 were identified using [GeneTribe](https://github.com/chenym1/genetribe) v1.2.1 (Chen et al. 2020).
 
-## Scripts
+The original SNP-based ASE analysis scripts are available [here](https://github.com/gagelab/bmo_ase_gxe/tree/26438953b0652c02d3d0fd3cc0d2ecabbc17bf59/ase_analysis).
 
-1. **`01_run_fastqc_raw_reads.sh`**  
-   Runs FastQC on the raw paired-end RNA-seq reads before trimming and cleaning.
+## Gene-pair preparation
 
-2. **`02_trim_reads_with_fastp.sh`**  
-   Trims and filters the raw paired-end reads with fastp and generates HTML and JSON quality reports.
+### Software requirements
 
-3. **`03_run_fastqc_cleaned_reads.sh`**  
-   Runs FastQC on the paired-end reads after fastp trimming and filtering.
+- GeneTribe v1.2.1
+- Python v3.11.18
+- BLAST+ v2.5.0
+- BEDTools v2.31.1
+- JCVI v1.6.9
 
-4. **`04_prepare_reference_indexes.sh`**  
-   Creates the STAR genome index, FASTA index, and sequence dictionary required for read mapping and GATK ASEReadCounter.
+### Input files
 
-5. **`05_star_pre_wasp_mapping.sh`**  
-   Performs two-pass STAR mapping, retains alignments with a mapping quality of at least 40, and adds read-group information before WASP filtering.
+The following parental protein sequences and gene annotations were obtained from [MaizeGDB](https://download.maizegdb.org/):
 
-6. **`06_count_allelic_reads_at_snps.sh`**  
-   Uses GATK ASEReadCounter to count reference- and alternate-allele reads at WGS-derived SNP positions for each sample.
+**B73 NAM v5 (`inputs/B73/`)**
 
-7. **`07_create_sample_specific_wasp_vcf.sh`**  
-   Selects informative SNPs based on allelic read depth and balance and creates a sample-specific phased VCF for STAR-WASP mapping.
+- `Zm-B73-REFERENCE-NAM-5.0_Zm00001eb.1.protein.fa.gz`
+- `Zm-B73-REFERENCE-NAM-5.0_Zm00001eb.1.gff3.gz`
 
-8. **`08_star_wasp_mapping.sh`**  
-   Performs two-pass STAR mapping with sample-specific variants and retains reads that pass WASP remapping-bias filtering.
+**Mo17 CAU-2.0 (`inputs/Mo17/`)**
 
-9. **`09_separate_parental_reads.sh`**  
-   Separates WASP-passing reads into Parent1- and Parent2-associated BAM files using the STAR allele tags.
+- `Zm-Mo17-REFERENCE-CAU-2.0_Zm00014ba.protein.fa.gz`
+- `Zm-Mo17-REFERENCE-CAU-2.0_Zm00014ba.gff3.gz`
 
-10. **`10_generate_total_and_parental_gene_counts.sh`**  
-    Uses featureCounts to generate total gene-count tables and separate Parent1 and Parent2 gene-count columns.
+### Scripts
+
+1. **`01_prepare_genetribe_inputs.sh`**
+
+    Prepares the protein FASTA, GFF3, BED, and chromosome-list files required by GeneTribe.
+
+2. **`02_run_genetribe.sh`**
+
+    Runs GeneTribe to infer homologous gene relationships between B73 and Mo17.
+
+3. **`03_filter_gene_pairs.sh`**
+
+    Retains reciprocal best hits located on corresponding chromosomes with a homology match score (HMS) ≥ 80.
+
+Run these scripts sequentially from the GeneTribe working directory after preparing the input files and installing the required software. Adjust the Conda paths and scheduler settings as appropriate.
+
+The resulting 27,955 one-to-one gene pairs are provided in `gene_pair_preparation/B73_Mo17_gene_pairs.tsv`.
+
+## Allele-specific fragment counting
+
+Install HyARQ following the instructions in its [GitHub repository](https://github.com/gagelab/hyarq/tree/6e177df).
+
+The `hyarq/` directory contains the study-specific configuration and sample sheet:
+
+- `config.yaml`
+- `samples.tsv`
+
+Copy these files into the `config/` directory of the HyARQ working directory.
+
+Prepare the following reference files:
+
+- `inputs/references/B73.fa`
+- `inputs/references/Mo17.fa`
+- `inputs/references/B73.gtf`
+- `inputs/references/Mo17.gtf`
+
+The reference genome FASTA files were obtained from MaizeGDB. The GTF files were generated from the corresponding GFF3 annotations using gffread (`-T`).
+
+Copy `B73_Mo17_gene_pairs.tsv` to:
+
+`inputs/paired_features/rna/gene_pairs.tsv`
+
+Place the paired-end FASTQ files for the 28 RNA-seq libraries at the paths specified in `samples.tsv`, adjusting the paths if necessary.
+
+Run HyARQ following its execution instructions. HyARQ writes the allele-specific fragment count matrix to:
+
+`results/counts/rna/gene_pair_count_matrix.tsv`

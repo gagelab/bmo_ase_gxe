@@ -36,20 +36,19 @@ To repeat the phenotypic GxE mapping and overlap with GxE genes, download these 
 
 ## Step 0.2 — Generate ASE read counts *(ase_analysis/)*
 
-Ten LSF cluster scripts (`bsub`, hard-coded paths — not run like the numbered scripts below), adapted from the ASEPipeline in Hu et al. (2022), that take raw paired-end RNA-seq reads through to per-gene allele-specific counts. This is what ultimately produces `data/counts_for_DESeq2.txt` and `data/meta_for_DESeq2.txt`, the inputs to Step 1.
+Allele-specific fragment counts were generated using [HyARQ](https://github.com/gagelab/hyarq). Corresponding gene pairs between B73 and Mo17 were identified using GeneTribe.
 
-1. `01_run_fastqc_raw_reads.sh` — FastQC on raw reads
-2. `02_trim_reads_with_fastp.sh` — trim/filter reads with fastp
-3. `03_run_fastqc_cleaned_reads.sh` — FastQC on trimmed reads
-4. `04_prepare_reference_indexes.sh` — build the STAR index, FASTA index, and sequence dictionary
-5. `05_star_pre_wasp_mapping.sh` — two-pass STAR mapping (MQ ≥ 40), add read groups
-6. `06_count_allelic_reads_at_snps.sh` — GATK ASEReadCounter at WGS-derived SNP positions
-7. `07_create_sample_specific_wasp_vcf.sh` — build a sample-specific phased VCF for WASP
-8. `08_star_wasp_mapping.sh` — two-pass STAR mapping with WASP remapping-bias filtering
-9. `09_separate_parental_reads.sh` — split WASP-passing reads into Parent1/Parent2 BAMs
-10. `10_generate_total_and_parental_gene_counts.sh` — featureCounts total + parental gene counts
+The `gene_pair_preparation/` directory contains three scripts:
 
-See `ase_analysis/README.md` for more detail.
+1. `01_prepare_genetribe_inputs.sh` — prepare parental inputs for GeneTribe
+2. `02_run_genetribe.sh` — identify homologous gene relationships
+3. `03_filter_gene_pairs.sh` — select one-to-one gene pairs
+
+The `hyarq/` directory contains the study-specific configuration and sample sheet used for ASE quantification.
+
+HyARQ generates the allele-specific fragment count matrix (`results/counts/rna/gene_pair_count_matrix.tsv`), which is used to prepare `data/hyarq_counts_for_DESeq2.txt`. This file, together with `data/meta_for_DESeq2.txt`, serves as input to Step 1.
+
+See `ase_analysis/README.md` for detailed instructions.
 
 ---
 
